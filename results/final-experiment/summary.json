@@ -1,0 +1,16 @@
+{
+  "merged_runs": [
+    "20261109T094126Z-f634c831",
+    "20261111T075536Z-dcd23689",
+    "20261111T132917Z-7b8a821c"
+  ],
+  "note": "Failed runs of the first batch replaced by their successful retries; solution workbooks and logs remain in each source run directory (see source_run).",
+  "tasks": 440,
+  "succeeded": 440,
+  "runs_per_source": {
+    "20261109T094126Z-f634c831": 422,
+    "20261111T075536Z-dcd23689": 16,
+    "20261111T132917Z-7b8a821c": 2
+  },
+  "failures": []
+}
