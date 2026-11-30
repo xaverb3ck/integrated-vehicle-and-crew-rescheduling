@@ -19,6 +19,15 @@ Studies (all instances in validation/single_type, S01-S20 by default):
   open-ended   Integrated_Open_Duty (drivers need not return; initial repositioning
                counts toward the 12-hour shift), without and with maintenance, rho 1;
                each with the notebooks' driving limits and with 9 h day / 8 h night ("-9h")
+  ablation     Integrated_Baseline_Clean at rho 1, leaving out one component per run: seeding
+               with the pre-generated paths, GFP, bootstrap rounds, joint pricing, the
+               residual-cancellation rescues, and the start repair (the baseline is runtime rho 1)
+  runtime-cg   Integrated_Baseline_Clean at rho 0.25, 0.5, 1.5, 2.5 with the 40 s column-generation
+                 budget scaled by rho (the rho 1 run is the runtime baseline)
+  cap180       open-ended Integrated_Open_Duty (12 h duties, no 9 h driving limit, no
+                 maintenance) at rho 1 with the driver status of Driver_Status_cap180
+  reduced      Integrated_Baseline_Clean at rho 1 without seeding, bootstrap rounds and joint
+               pricing together (the components whose single removal did not hurt)
 
 Integrated runs use the five-minute cluster settings (compact crew-aware MIP start,
 exact greedy start, greedy driver reuse); sequential runs sequential_ColCost_LPcontig
@@ -47,10 +56,28 @@ import cluster_portfolio as cp
 ROOT = Path(__file__).resolve().parent
 BASE_BUDGET_S = 300.0
 RUNTIME_RHOS = (0.25, 0.5, 1, 1.5, 2.5)
+# The timed CG loop gets 40 s at rho 1; runtime-cg scales it with rho (rho 1 is the baseline).
+CG_BASE_TIME_S = 40.0
+RUNTIME_CG_RHOS = (0.25, 0.5, 1.5, 2.5)
 GRAPH_SIZES = (75, 50)
 BUY_TIME_BRIDGE_HOURS = 0.5
 BUY_TIME_RHO = 6
-STUDIES = ("runtime", "graph-size", "buy-time", "maintenance", "open-ended")
+STUDIES = ("runtime", "graph-size", "buy-time", "maintenance", "open-ended", "ablation", "reduced", "runtime-cg", "cap180")
+# Leave-one-out switches of Integrated_Baseline_Clean.
+ABLATIONS = {
+    "no-seed": {"SEED_PREGENERATED_PATHS": False},
+    "no-gfp": {"_GFP_MULTISTART_K": 0},
+    "no-bootstrap": {"BOOTSTRAP_ROUNDS": 0},
+    "no-joint-pricing": {"JOINT_PRICING": False},
+    "no-rescue": {"RESCUE_HEURISTICS": False},
+    "no-start-repair": {"START_REPAIR": False},
+}
+# Combination of the components whose removal did not increase cancellations.
+REDUCED = {
+    "no-seed-bootstrap-joint": {
+        **ABLATIONS["no-seed"], **ABLATIONS["no-bootstrap"], **ABLATIONS["no-joint-pricing"],
+    },
+}
 OPEN_ENDED_NOTEBOOK = "Integrated_Open_Duty.ipynb"
 # Documented driving limits (9 h day, 8 h night) for the open-ended "-9h" variants.
 DRIVE_9H_PATHS = {"MAX_DRIVING_DAY_S": 9 * 3600, "MAX_DRIVING_NIGHT_S": 8 * 3600}
@@ -134,6 +161,30 @@ def experiments(studies: tuple[str, ...] = STUDIES) -> list[dict]:
             for drive9 in (False, True)
             for maint in (False, True)
         ]
+    if "ablation" in studies:
+        configs += [
+            experiment(f"integrated-{name}", "ablation", "integrated",
+                       "Integrated_Baseline_Clean.ipynb", INTEGRATED_SETTINGS, 1, updates=updates)
+            for name, updates in ABLATIONS.items()
+        ]
+    if "reduced" in studies:
+        configs += [
+            experiment(f"integrated-{name}", "reduced", "integrated",
+                       "Integrated_Baseline_Clean.ipynb", INTEGRATED_SETTINGS, 1, updates=updates)
+            for name, updates in REDUCED.items()
+        ]
+    if "runtime-cg" in studies:
+        configs += [
+            experiment(f"integrated-cg-rho{rho:g}", "runtime-cg", "integrated",
+                       "Integrated_Baseline_Clean.ipynb", INTEGRATED_SETTINGS, rho,
+                       updates={"CG_TIME_LIMIT_S": CG_BASE_TIME_S * rho})
+            for rho in RUNTIME_CG_RHOS
+        ]
+    if "cap180" in studies:
+        configs.append(experiment(
+            "open-ended-cap180", "cap180", "integrated", OPEN_ENDED_NOTEBOOK, INTEGRATED_SETTINGS, 1,
+            updates={"MAINT_ENABLED": False}, drivers_notebook=cp.OPEN_DRIVERS_NOTEBOOK,
+            drivers_updates={"DRIVER_STATUS_DIR": "Driver_Status_cap180"}))
     return configs
 
 

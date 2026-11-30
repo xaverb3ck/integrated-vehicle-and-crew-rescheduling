@@ -1,0 +1,10 @@
+{
+  "run_id": "20261125T145837Z-9cf514ed",
+  "commit": "2c029fe09a67149a5530f24172e02573afc616ac",
+  "studies": [
+    "cap180"
+  ],
+  "tasks": 20,
+  "succeeded": 20,
+  "failures": []
+}

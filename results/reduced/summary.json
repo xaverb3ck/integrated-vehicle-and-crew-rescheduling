@@ -1,0 +1,10 @@
+{
+  "run_id": "20261118T162206Z-6448044c",
+  "commit": "1341ee03f806f753df13fdcac427f2b2c1dd60b2",
+  "studies": [
+    "reduced"
+  ],
+  "tasks": 20,
+  "succeeded": 20,
+  "failures": []
+}
